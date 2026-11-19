@@ -1,7 +1,7 @@
 # LocalThings personal build v0.39.0
 
 Integration name: **LocalThings**.
-Internal version: **0.39.0+personal.1**, based on upstream **v0.39.0**
+Internal version: **0.39.0+Custom**, based on upstream **v0.39.0**
 (`11a23140c5d2493ecb616fdffff8128faa0bc953`).
 
 This branch combines the saved personal preferences with the current upstream
@@ -9,10 +9,9 @@ fixes. It uses the existing `localthings` integration and configuration entries.
 It is a personal build, not an upstream release or a second integration to add.
 
 The integration heading remains LocalThings. Home Assistant builds the subtitle
-from the version field and displays `Version 0.39.0+personal.1` in English. That
-field accepts a version with a custom suffix, but not the free-form text
-`Custom Build v0.39.0`. The earlier heading rename has been corrected; appliance
-behavior, configuration entries and entity IDs are unchanged.
+from the version field and displays `Version 0.39.0+Custom` in English. The Custom
+label uses a valid version suffix. Appliance behavior, configuration entries and
+entity IDs are unchanged.
 
 ## Changes from the previous personal build
 
@@ -104,12 +103,12 @@ why the reported fields could not establish live approach activity.
    do not nest it inside the old `localthings` directory. Do not remove the
    integration from Home Assistant or pair the appliances again.
 4. Restart Home Assistant. The integration is named `LocalThings` and its version
-   remains `0.39.0+personal.1`. Check the existing appliance pages.
+   is `0.39.0+Custom`. Check the existing appliance pages.
 5. Keep automatic updates for LocalThings off in HACS. Installing an upstream
    update over this folder will replace the personal changes. Future personal
    updates need the same integration work against the newer upstream version.
 
-For the heading correction alone, replace only
+For this name and version label update alone, replace only
 `custom_components/localthings/manifest.json` from this package and restart Home
 Assistant. All other integration files match the owner-tested v0.39.0 build.
 
