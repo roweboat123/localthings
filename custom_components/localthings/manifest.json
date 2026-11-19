@@ -1,6 +1,6 @@
 {
   "domain": "localthings",
-  "name": "LocalThings",
+  "name": "Custom Build v0.39.0",
   "after_dependencies": ["camera", "ffmpeg", "http", "media_source", "network", "recorder"],
   "codeowners": ["@mbillow"],
   "config_flow": true,

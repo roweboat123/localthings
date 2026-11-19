@@ -1,11 +1,16 @@
-# Brennan's personal LocalThings build
+# Custom Build v0.39.0
 
-Version: **0.39.0+personal.1**, based on upstream **v0.39.0**
+Integration name: **Custom Build v0.39.0**.
+Internal version: **0.39.0+personal.1**, based on upstream **v0.39.0**
 (`11a23140c5d2493ecb616fdffff8128faa0bc953`).
 
 This branch combines the saved personal preferences with the current upstream
 fixes. It uses the existing `localthings` integration and configuration entries.
 It is a personal build, not an upstream release or a second integration to add.
+
+The 18 November 2026 naming update changes only the integration's displayed name
+and its repository listing. Home Assistant still shows the valid internal version
+separately. Appliance behavior, configuration entries and entity IDs are unchanged.
 
 ## Changes from the previous personal build
 
@@ -71,7 +76,7 @@ delay. No permission check is bypassed or remotely re-enabled.
 
 The sequence was carried forward from the earlier personal implementation
 [`7c6e8d5`](https://github.com/roweboat123/localthings/commit/7c6e8d5c7c2bad0d21c6f41ec99a279cab1c30e7).
-This assembled version still needs confirmation on the owner's appliance.
+Owner testing is recorded under Validation below.
 
 ## Refrigerator preferences
 
@@ -96,8 +101,8 @@ why the reported fields could not establish live approach activity.
    with the package's folder. Use the same Home Assistant configuration directory;
    do not nest it inside the old `localthings` directory. Do not remove the
    integration from Home Assistant or pair the appliances again.
-4. Restart Home Assistant. Confirm the loaded integration version is
-   `0.39.0+personal.1`, then check the existing appliance pages.
+4. Restart Home Assistant. The integration is named `Custom Build v0.39.0`;
+   its internal version remains `0.39.0+personal.1`. Check the existing appliance pages.
 5. Keep automatic updates for LocalThings off in HACS. Installing an upstream
    update over this folder will replace the personal changes. Future personal
    updates need the same integration work against the newer upstream version.
@@ -139,9 +144,12 @@ The older Python 3.13 / Home Assistant 2026.2.3 compatibility run passed
 All eight run in the full Python 3.14 suite. No production compatibility shim
 or upstream test change was added for this older environment.
 
-This is automated verification. No new Home Assistant installation, appliance
-operation or physical test was performed for this assembled version. English
-is the intended display language; catalog structure and placeholders are
+On 18 November 2026 (America/Chicago), Brennan reported installing this build,
+testing it and finding that everything works as intended. The subsequent name
+change does not alter the appliance code. Its manifest and package contents were
+checked; the full behavioral suite was not rerun for that cosmetic update.
+
+English is the intended display language; catalog structure and placeholders are
 checked in all 14 languages, but some new personal strings use English fallback.
 
 After installation, first check device pages, names and live readings. During
