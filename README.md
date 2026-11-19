@@ -1,4 +1,4 @@
-> **Custom Build v0.39.0:** Brennan's build for the NV51K7770S oven, NZ36K7570R cooktop and RF23DB9750QLAA refrigerator. The required internal version remains `0.39.0+personal.1`. See the [features and installation instructions](docs/personal-build/brennan-appliances.md). Upstream documentation follows.
+> **LocalThings personal build:** Brennan's v0.39.0 build for the NV51K7770S oven, NZ36K7570R cooktop and RF23DB9750QLAA refrigerator. The integration is named LocalThings and its version is `0.39.0+personal.1`. See the [features and installation instructions](docs/personal-build/brennan-appliances.md). Upstream documentation follows.
 
 <!-- dark mode -->
 <img src="custom_components/localthings/brand/dark_logo@2x.png#gh-dark-mode-only" alt="LocalThings Logo"/>

@@ -1,6 +1,6 @@
-# Custom Build v0.39.0
+# LocalThings personal build v0.39.0
 
-Integration name: **Custom Build v0.39.0**.
+Integration name: **LocalThings**.
 Internal version: **0.39.0+personal.1**, based on upstream **v0.39.0**
 (`11a23140c5d2493ecb616fdffff8128faa0bc953`).
 
@@ -8,9 +8,11 @@ This branch combines the saved personal preferences with the current upstream
 fixes. It uses the existing `localthings` integration and configuration entries.
 It is a personal build, not an upstream release or a second integration to add.
 
-The 18 November 2026 naming update changes only the integration's displayed name
-and its repository listing. Home Assistant still shows the valid internal version
-separately. Appliance behavior, configuration entries and entity IDs are unchanged.
+The integration heading remains LocalThings. Home Assistant builds the subtitle
+from the version field and displays `Version 0.39.0+personal.1` in English. That
+field accepts a version with a custom suffix, but not the free-form text
+`Custom Build v0.39.0`. The earlier heading rename has been corrected; appliance
+behavior, configuration entries and entity IDs are unchanged.
 
 ## Changes from the previous personal build
 
@@ -101,11 +103,15 @@ why the reported fields could not establish live approach activity.
    with the package's folder. Use the same Home Assistant configuration directory;
    do not nest it inside the old `localthings` directory. Do not remove the
    integration from Home Assistant or pair the appliances again.
-4. Restart Home Assistant. The integration is named `Custom Build v0.39.0`;
-   its internal version remains `0.39.0+personal.1`. Check the existing appliance pages.
+4. Restart Home Assistant. The integration is named `LocalThings` and its version
+   remains `0.39.0+personal.1`. Check the existing appliance pages.
 5. Keep automatic updates for LocalThings off in HACS. Installing an upstream
    update over this folder will replace the personal changes. Future personal
    updates need the same integration work against the newer upstream version.
+
+For the heading correction alone, replace only
+`custom_components/localthings/manifest.json` from this package and restart Home
+Assistant. All other integration files match the owner-tested v0.39.0 build.
 
 Existing paired timer identities and custom entity names are retained. When
 upgrading from the public single-minutes version, that old timer entity is
@@ -145,9 +151,10 @@ All eight run in the full Python 3.14 suite. No production compatibility shim
 or upstream test change was added for this older environment.
 
 On 18 November 2026 (America/Chicago), Brennan reported installing this build,
-testing it and finding that everything works as intended. The subsequent name
-change does not alter the appliance code. Its manifest and package contents were
-checked; the full behavioral suite was not rerun for that cosmetic update.
+testing it and finding that everything works as intended. The subsequent naming
+changes do not alter the appliance code. The corrected manifest and package
+contents were checked; the full behavioral suite was not rerun for these cosmetic
+updates.
 
 English is the intended display language; catalog structure and placeholders are
 checked in all 14 languages, but some new personal strings use English fallback.
