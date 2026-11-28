@@ -70,9 +70,10 @@ from .credentials import (
     check_device_binding,
     requires_authenticated_device_id,
 )
-from .devices import set_via_device
+from .devices import find_entry_device, set_via_device
 from .learned import LEARNABLE, LearnedModes, persist
 from .observe import GRACE_PERIOD_S, MODE_OBSERVE, MODE_POLL, ObserveManager
+from .oven_device import combined_lower, is_shared_duplicate
 from .playback import PlaybackController
 from .registration import Registration, bound_id, by_id, is_included, is_late
 from .registry import CAPABILITIES
@@ -80,7 +81,7 @@ from .registry.adapter import flatten
 from .registry.batch import is_stub_rep, parse_device0_batch
 from .registry.by_type import registry_for
 from .registry.by_type import resolve as resolve_registry
-from .registry.capabilities import cook, range_hood
+from .registry.capabilities import cook, oven, range_hood
 from .registry.capabilities.common import (
     REMOTE_CONTROL_HREFS,
     merge_items_field,
@@ -121,6 +122,7 @@ from .transport import (
     DecodeError,
     OvenStartUnconfirmed,
     Transport,
+    UntimedStartUnconfirmed,
     create_transport,
     earlier_hosts,
 )
@@ -1294,6 +1296,26 @@ class LocalThingsCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """The device-registry identifier of the subdevice keyed `key`."""
         return (DOMAIN, f"{self.device_key}_{key}")
 
+    @property
+    def combined_oven_resources(self) -> dict[str, dict]:
+        # A short read must not split a previously identified oven pair.
+        return {**self._held_resources(), **self.discovery_resources}
+
+    @property
+    def combined_oven_lower(self) -> Subdevice | None:
+        siblings = list(dict.fromkeys([*self.subdevices, *self._known_subdevices]))
+        siblings = [s for s in siblings if s.key not in self.disabled_keys]
+        lower = combined_lower(
+            self._cook_view(self.combined_oven_resources), siblings, self.device_type_name
+        )
+        if lower is not None:
+            registered = find_entry_device(
+                self.hass, self._entry.entry_id, {self.subdevice_identifier(lower.key)}
+            )
+            if registered is not None and registered.disabled_by is not None:
+                return None
+        return lower
+
     def device_info_for(self, subdevice: Subdevice) -> DeviceInfo:
         """DeviceInfo for one logical subdevice on this connection (issue
         #177): the master's own device_info for MAIN, or a linked child
@@ -1305,6 +1327,8 @@ class LocalThingsCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         answered yet. `serial_number` is set from it when it is a real one,
         but is informational only, not an identifier.
         """
+        if self.combined_oven_lower is not None and subdevice in (MAIN, self.combined_oven_lower):
+            return self.device_info
         base_name = self.device_info.get("name") or "Samsung Appliance"
         if subdevice.kind == "main":
             if label := _main_cavity_label(
@@ -2294,6 +2318,8 @@ class LocalThingsCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def registrable(self, bound: BoundEntity) -> bool:
         """Whether a platform should register `bound` now; entity.py adds
         each entity once."""
+        if is_shared_duplicate(bound, self.combined_oven_lower, self.combined_oven_resources):
+            return False
         return self.registration.registrable(bound, lambda: is_included(bound, self, live=True))
 
     def provides(self, bound: BoundEntity, ident: tuple[str, str, str] | None = None) -> bool:
@@ -3738,6 +3764,22 @@ class LocalThingsCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         or the write's own descriptor doesn't need it (needs_remote_control)."""
         desc = bound_entity.desc
         cook_param = getattr(desc, "cook_param", None)
+        if cook_param in cook.DURATION_PARTS:
+            resources = self.canonical_resources(bound_entity.subdevice)
+            try:
+                payload = cook.duration_with_part(
+                    cook_param,
+                    payload,
+                    resources,
+                    unset=self.cook_time_is_unset(bound_entity.subdevice),
+                )
+            except cook.CookStartError as err:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key=err.key,
+                    translation_placeholders=err.placeholders,
+                ) from err
+            cook_param = cook.PARAM_DURATION
         if cook_param == cook.PARAM_START:
             await self.async_start_cooking(bound_entity.subdevice)
             return True
@@ -4003,6 +4045,7 @@ class LocalThingsCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         prepare_body: Callable[[], dict | None] | None = None,
         confirm_on_refusal: bool = False,
         control_response: bool = False,
+        request_budget: float | None = None,
     ) -> bool:
         """PUT `body`, reconnecting and retrying once on a dead session.
         Raises HomeAssistantError if the retry fails too.
@@ -4025,7 +4068,11 @@ class LocalThingsCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if sess is None:
                 raise RuntimeError("no session")
             sent = True
-            code, response = sess.write(path_segs, body, timeout=self._POST_TIMEOUT_S)
+            code, response = sess.write(
+                path_segs,
+                body,
+                timeout=self._POST_TIMEOUT_S if request_budget is None else request_budget,
+            )
             self._log.info("PUT %s → code %#04x", write_href, code)
             return code, response
 
@@ -4077,7 +4124,11 @@ class LocalThingsCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if isinstance(e, OvenStartUnconfirmed):
                     raise HomeAssistantError(
                         translation_domain=DOMAIN,
-                        translation_key="cook_start_unconfirmed",
+                        translation_key=(
+                            "cook_untimed_unconfirmed"
+                            if isinstance(e, UntimedStartUnconfirmed)
+                            else "cook_start_unconfirmed"
+                        ),
                         translation_placeholders={"error": str(e)},
                     ) from e
                 # Only a write that went out is ambiguous: one that failed
@@ -4099,7 +4150,9 @@ class LocalThingsCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     if isinstance(e2, OvenStartUnconfirmed):
                         raise HomeAssistantError(
                             translation_domain=DOMAIN,
-                            translation_key="cook_start_unconfirmed",
+                            translation_key="cook_untimed_unconfirmed"
+                            if isinstance(e2, UntimedStartUnconfirmed)
+                            else "cook_start_unconfirmed",
                             translation_placeholders={"error": str(e2)},
                         ) from e2
                     self._log.error("command failed for %s after reconnect: %s", write_href, e2)
@@ -4212,6 +4265,21 @@ class LocalThingsCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         view, with the upper cavity's modeSpec shared -- the cook checks'
         input. Held choices are not in it."""
         return canonical_view(subdevice, self._cook_view(self.last_resources), self.subdevices)
+
+    def cook_time_is_unset(self, subdevice: Subdevice) -> bool:
+        """Distinguish this wall oven's idle zero from an explicitly held timer."""
+        resources = self._cavity_resources(subdevice)
+        if not oven.has_paired_cook_time(resources) or not cook.is_idle(resources):
+            return False
+        held = self._held_cooks.get(subdevice)
+        view = held.overlay(resources) if held is not None else resources
+        if held is not None and cook.PARAM_DURATION in held.values:
+            return False
+        duration = (view.get(cook.OPERATION_HREF) or {}).get("x.com.samsung.da.operationTime")
+        # A pending mode without a timer default has no duration yet.
+        return cook.parse_hms(duration) == 0 or (
+            duration is None and held is not None and bool(held.values)
+        )
 
     def _with_held_cooks(self, snapshot: dict[str, dict]) -> dict[str, dict]:
         """Each idle cavity's held choices, written over its own actual
@@ -4333,10 +4401,16 @@ class LocalThingsCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # which started the NV7B6665IAA's lower zone (#597).
         body = plan.batch(None if subdevice == MAIN else subdevice.to_actual)
         self._log.info("starting cook on /%s: %s", "/".join(path), plan)
-        # No readback after the write: smartthings-local found the
-        # fetch-back itself is what reverts some boards, and neither
-        # measured start had one.
-        await self._async_put(path, body, "/" + "/".join(path))
+        # The private untimed sequence needs time to confirm Run and timer clear.
+        # Ordinary starts retain upstream's write-only sequence.
+        await self._async_put(
+            path,
+            body,
+            "/" + "/".join(path),
+            request_budget=30.0
+            if oven.has_paired_cook_time(resources) and plan.duration in (None, 0)
+            else None,
+        )
         held.clear()
         self._canonical_cache.clear()
         await self.async_request_refresh()

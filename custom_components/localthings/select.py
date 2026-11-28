@@ -10,8 +10,9 @@ from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.translation import async_get_translations
 
-from .catalog import translated_states
+from .catalog import translated_state_label, translated_states
 from .const import DOMAIN
 from .coordinator import LocalThingsCoordinator
 from .entity import LocalThingsEntity, async_add_bound_entities
@@ -24,12 +25,15 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator: LocalThingsCoordinator = hass.data[DOMAIN][entry.entry_id]
+    state_translations = await async_get_translations(
+        hass, hass.config.language, "entity", {DOMAIN}
+    )
     async_add_bound_entities(
         entry,
         coordinator,
         async_add_entities,
         lambda b: isinstance(b.desc, SelectDesc),
-        lambda b: LocalThingsSelect(coordinator, b),
+        lambda b: LocalThingsSelect(coordinator, b, state_translations),
     )
 
 
@@ -91,8 +95,14 @@ def _display(value, translation_key: str | None, fallback_fn=None):
 
 
 class LocalThingsSelect(LocalThingsEntity, SelectEntity):
-    def __init__(self, coordinator: LocalThingsCoordinator, bound) -> None:
+    def __init__(
+        self,
+        coordinator: LocalThingsCoordinator,
+        bound,
+        state_translations: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(coordinator, bound)
+        self._state_translations = state_translations or {}
         desc = cast(SelectDesc, bound.desc)
         if not desc.options_field and not callable(desc.options):
             self._attr_options = [self._display_option(o) for o in desc.options]
@@ -124,8 +134,20 @@ class LocalThingsSelect(LocalThingsEntity, SelectEntity):
     def options(self) -> list[str]:
         desc = cast(SelectDesc, self._bound.desc)
         if desc.options_field or callable(desc.options):
-            return [self._display_option(o) for o in self._raw_options()]
-        return self._attr_options
+            options = [self._display_option(o) for o in self._raw_options()]
+        else:
+            options = self._attr_options
+        if desc.sort_options:
+            key = self.translation_key
+            return sorted(
+                options,
+                key=lambda option: (
+                    translated_state_label("select", key, option, self._state_translations)
+                    if key
+                    else option
+                ).casefold(),
+            )
+        return options
 
     @property
     def current_option(self):
